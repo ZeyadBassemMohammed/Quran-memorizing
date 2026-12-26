@@ -113,14 +113,14 @@ const SN='الفاتحة|البقرة|آل عمران|النساء|المائد�
 const SP=[1,2,50,77,106,128,151,177,187,208,221,235,249,255,262,267,282,293,305,312,322,332,342,350,359,367,377,385,396,404,411,415,418,428,434,440,446,453,458,467,477,483,489,496,499,502,507,511,515,518,520,523,526,528,531,534,537,542,545,549,551,553,554,556,558,560,562,564,566,568,570,572,574,575,577,578,580,582,583,585,586,587,587,589,590,591,591,592,593,594,595,595,596,596,597,597,598,598,599,599,600,600,601,601,601,602,602,602,603,603,603,604,604,604];
 
 const KEY='quranPlannerV1',APP='quran-planner',VER=4,U=4; /* U = planning units per page (quarter pages) */
-const DEF={startPage:1,prior:'',timeMin:60,revCap:16,friMax:20,digits:'ar',theme:'light',motiv:true,friRecent:true,totalPages:604,lastBackup:0,name:'',memDays:[6,0,1,2,3,4],revDays:[5],amt:2,endPage:604,recentN:8,cycleWeeks:8,extraMax:2,weekStart:6,zoom:'md',hijri:true,pin:'',autoOld:true,sessOnly:false,tol:2,memMin:30,revMin:4,order:'fwd',wrap:true};
+const DEF={startPage:1,prior:'',timeMin:60,revCap:16,friMax:20,digits:'ar',theme:'light',motiv:true,friRecent:true,totalPages:604,lastBackup:0,name:'',memDays:[6,0,1,2,3,4],revDays:[5],amt:2,endPage:604,recentN:8,cycleWeeks:8,extraMax:2,weekStart:6,zoom:'md',hijri:true,pin:'',autoOld:true,sessOnly:false,tol:2,memMin:30,revMin:4,order:'fwd',wrap:true,revMode:'auto'};
 const CATS={new:'حفظ جديد',rec:'مراجعة الحفظ القريب',cur:'مراجعة السورة الحالية',f:'مراجعة طويلة المدى',o:'مراجعة من القديم (تلقائية)',w:'مراجعة اختيارية لحفظ الأسبوع',z:'جلسة مراجعة',c:'جلسة',x:'مراجعة خارج التطبيق'};
 const ORD=['new','rec','cur','f','o','w','z','c','x'];
 const WD=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 const PF=[1,.6,1.6,2.5]; /* revision-priority factor by rating: none, easy, medium, hard */
 const RL=['بدون تقييم','سهل','متوسط','صعب'];
-const catOf=k=>/^new/.test(k)?'new':/^[fo]\d/.test(k)?k[0]:k.startsWith('z_')?'z':k.startsWith('c_')?'c':k.startsWith('revx')?'x':k;
-const isPg=k=>/^[fo]\d/.test(k)||k==='w';
+const catOf=k=>/^new/.test(k)?'new':/^[fo]\d/.test(k)?k[0]:/^w\d*$/.test(k)?'w':k.startsWith('z_')?'z':k.startsWith('c_')?'c':k.startsWith('revx')?'x':k;
+const isPg=k=>/^[fo]\d/.test(k)||/^w\d*$/.test(k);
 const isExt=k=>/^(newx|revx)/.test(k); /* progress recorded by hand (outside the app) */
 const sidOf=k=>k.startsWith('new_')?k.slice(4):(k.startsWith('c_')||k.startsWith('z_'))?k.slice(2):'';
 const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -146,12 +146,12 @@ function mk(o){o=obj(o);const t={v:VER,u:U,settings:{...DEF,...obj(o.settings)},
  for(const d in t.tasks)for(const k in obj(t.tasks[d]))if(/^g\d/.test(k))delete t.tasks[d][k]; /* leftovers of a removed feature */
  return t}
 function fixS(){S.x=S.x&&typeof S.x==='object'?S.x:{};S.x.pd=Array.isArray(S.x.pd)?S.x.pd:[];S.x.sd=Array.isArray(S.x.sd)?S.x.sd:[];S.x.pb=Math.max(0,+S.x.pb||0);
- if(!S.pri||typeof S.pri!=='object')S.pri={};S.ov=obj(S.ov);for(const d in S.ov){const m=obj(S.ov[d]);for(const k in m)if(!m[k]||!Array.isArray(m[k].u)||m[k].u.length!==2||!m[k].u.every(Number.isInteger))delete m[k];if(!Object.keys(m).length)delete S.ov[d];else S.ov[d]=m}S.ss=(Array.isArray(S.ss)?S.ss:[]).filter(x=>x&&typeof x.id==='string');
+ if(!S.pri||typeof S.pri!=='object')S.pri={};S.ov=obj(S.ov);for(const d in S.ov){const m=obj(S.ov[d]);for(const k in m)if(!m[k]||(m[k].pin&&d<today())||!Array.isArray(m[k].u)||m[k].u.length!==2||!m[k].u.every(Number.isInteger))delete m[k];if(!Object.keys(m).length)delete S.ov[d];else S.ov[d]=m}S.ss=(Array.isArray(S.ss)?S.ss:[]).filter(x=>x&&typeof x.id==='string');
  S.ss.forEach(x=>{x.name=String(x.name||'جلسة').slice(0,40);x.kind=['mem','rev','cus'].includes(x.kind)?x.kind:'mem';x.goal=Math.max(1,Math.min(5000,Math.round(+x.goal||4)));x.period=['day','week','month','year'].includes(x.period)?x.period:'week';x.days=Array.isArray(x.days)?[...new Set(x.days.map(Number).filter(d=>d>=0&&d<=6))]:[6];x.range=Array.isArray(x.range)?[Math.max(0,Math.round(+x.range[0]||0)),Math.max(0,Math.round(+x.range[1]||0))]:[0,0];x.text=String(x.text||'').slice(0,100);x.active=x.active!==false});
  const s=S.settings,c=(v,a,b,d)=>{v=Math.round(+v);return isNaN(v)?d:Math.min(b,Math.max(a,v))},dl=(a,d)=>Array.isArray(a)?[...new Set(a.map(Number).filter(x=>x>=0&&x<=6))]:d;
  s.totalPages=c(s.totalPages,100,700,604);s.startPage=c(s.startPage,1,s.totalPages,1);s.timeMin=c(s.timeMin,15,600,60);s.friMax=c(s.friMax,2,200,20);
  s.memDays=dl(s.memDays,[6,0,1,2,3,4]);s.revDays=dl(s.revDays,[5]);s.amt=c(s.amt,1,80,2);s.revCap=c(s.revCap,1,80,16);s.recentN=c(s.recentN,0,80,8);
- s.endPage=c(s.endPage,s.startPage,s.totalPages,s.totalPages);s.cycleWeeks=c(s.cycleWeeks,1,52,8);s.extraMax=c(s.extraMax,0,10,2);s.tol=c(s.tol,0,5,2);s.order=['fwd','rsur'].includes(s.order)?s.order:'fwd';s.wrap=s.wrap!==false;s.memMin=c(s.memMin,5,240,30);s.revMin=c(s.revMin,1,60,4);
+ s.endPage=c(s.endPage,s.startPage,s.totalPages,s.totalPages);s.cycleWeeks=c(s.cycleWeeks,1,52,8);s.extraMax=c(s.extraMax,0,10,2);s.tol=c(s.tol,0,5,2);s.order=['fwd','rsur'].includes(s.order)?s.order:'fwd';s.revMode=s.revMode==='fixed'?'fixed':'auto';s.wrap=s.wrap!==false;s.memMin=c(s.memMin,5,240,30);s.revMin=c(s.revMin,1,60,4);
  s.weekStart=[6,0,1].includes(+s.weekStart)?+s.weekStart:6;s.zoom=['sm','md','lg'].includes(s.zoom)?s.zoom:'md';s.name=String(s.name||'').slice(0,30);s.pin=typeof s.pin==='string'?s.pin:'';
  s.digits=s.digits==='en'?'en':'ar';s.theme=s.theme==='dark'?'dark':'light';s.prior=String(s.prior||'');s.autoOld=s.autoOld!==false;s.sessOnly=!!s.sessOnly}
 function load(){let r=null;S=mk({});try{r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);if(valid(o)&&o.u===U)S=mk(o);else if(valid(o))localStorage.setItem(KEY+'_old',r)}}
@@ -187,7 +187,7 @@ function nextInfo(ms){const s=S.settings;
  return null}
 const ptr=ms=>{const i=nextInfo(ms);return i?i.u:-1};
 /* the most recent finished memorization before day D: revision of "recent" and "current surah" follows it, whatever the order */
-function anchorOf(D){let best=null,bd='';for(const d in S.tasks){if(d>=D)continue;for(const k in S.tasks[d]){const o=S.tasks[d][k];if(/^new/.test(k)&&o.done&&o.r&&(d>bd||(d===bd&&o.r[1]>best[1]))){best=o.r;bd=d}}}return best}
+function anchorOf(D){let best=null,bd='';for(const d in S.tasks){if(d>=D)continue;for(const k in S.tasks[d]){const o=S.tasks[d][k];if(/^new/.test(k)&&!isExt(k)&&o.done&&o.r&&(d>bd||(d===bd&&o.r[1]>best[1]))){best=o.r;bd=d}}}return best}
 const fullPage=(ms,p)=>{for(let u=U*(p-1);u<U*p;u++)if(!ms.has(u))return false;return true};
 const pagesMem=ms=>{let n=0;ms.forEach(u=>{if(u>=0&&u<TH())n++});return Math.round(n/U*100)/100};
 const surIdx=p=>{let k=0;SP.forEach((s,i)=>{if(s<=p)k=i});return k};
@@ -213,7 +213,7 @@ function frInfo(D,ms){const last=lastRev(D),P=[],RP=new Set();
  const pri_=p=>{let m=0;for(let u=U*(p-1);u<U*p;u++)m=Math.max(m,S.pri[u]||0);return m};
  const sc=p=>stl(p)*PF[pri_(p)],hard=P.filter(p=>pri_(p)===3).length;
  const base=Math.ceil(P.length/(S.settings.cycleWeeks*Math.max(1,S.settings.revDays.length)));
- return{P,RP,last,stl,pri_,sc,hard,base,target:Math.min(S.settings.friMax,Math.max(2,base+Math.floor(hard/8)))}}
+ return{P,RP,last,stl,pri_,sc,hard,base,target:S.settings.revMode==='fixed'?Math.min(S.settings.friMax,P.length):Math.min(S.settings.friMax,Math.max(2,base+Math.floor(hard/8)))}}
 /* pick up to `rem` pages: best 5-page blocks first (staleness x priority), returned as runs of consecutive pages */
 function pickRuns(F,pool,rem){const B={};pool.filter(p=>F.sc(p)>=1.5).forEach(p=>{(B[Math.floor((p-1)/5)]=B[Math.floor((p-1)/5)]||[]).push(p)});
  const bl=Object.values(B).map(ps=>({ps,s:Math.max(...ps.map(F.sc))})).sort((x,y)=>y.s-x.s||x.ps[0]-y.ps[0]),out=[];let left=rem;
@@ -229,11 +229,12 @@ function estMin(L){let m=0;L.forEach(t=>{if(t.cat==='c'){m+=5;return}const pages
 
 /* ---------- daily tasks ---------- */
 function dayTasks(D){const s=S.settings,rec=S.tasks[D]||{},L=[],dow=pd(D).getDay(),isM=s.memDays.includes(dow),isR=s.revDays.includes(dow),ms=memSet(D),cap=s.revCap,amt=s.amt;
- for(const k in rec){const o=rec[k];if(o.done&&o.r)L.push({key:k,cat:catOf(k),mand:k!=='w'&&!/^new\d/.test(k)&&!isExt(k),r:o.r,pg:isPg(k),done:true})}
+ for(const k in rec){const o=rec[k];if(o.done&&o.r)L.push({key:k,cat:catOf(k),mand:catOf(k)!=='w'&&!/^new\d/.test(k)&&!isExt(k),r:o.r,pg:isPg(k),done:true})}
  const has=k=>L.some(t=>t.key===k),add=(key,mand,r,pg)=>L.push({key,cat:catOf(key),mand,r,pg,done:false}),F=frInfo(D,ms),ex=new Set();
  L.forEach(t=>{if(t.done&&t.pg&&'fo'.includes(t.cat))for(let q=t.r[0];q<=t.r[1];q++)ex.add(q)});
  const surEnd=e=>{if(TP()!==604)return e;const k=surIdx(e);return Math.max(SP[k],(SP[k+1]||605)-1)};
- const fill=(c,pool,n,tol)=>{const rem=n-L.filter(t=>t.cat===c).reduce((a,t)=>a+t.r[1]-t.r[0]+1,0);if(rem<=0)return;const runs=pickRuns(F,pool.filter(q=>!ex.has(q)),rem);
+ const pinned=Object.keys(S.ov[D]||{}).filter(k=>S.ov[D][k].pin),hasPin=c=>pinned.some(k=>catOf(k)===c);
+ const fill=(c,pool,n,tol)=>{if(hasPin(c))return;const rem=n-L.filter(t=>t.cat===c).reduce((a,t)=>a+t.r[1]-t.r[0]+1,0);if(rem<=0)return;const runs=pickRuns(F,pool.filter(q=>!ex.has(q)),rem);
   if(tol){const pp=new Set(pool);let left=tol;runs.forEach(r=>{if(left<=0)return;const se=surEnd(r[1]),add_=[];let q=r[1]+1;while(q<=se&&pp.has(q)&&!ex.has(q)&&!runs.some(o=>o!==r&&q>=o[0]&&q<=o[1])){add_.push(q);q++}if(q>se&&add_.length&&add_.length<=left){r[1]=add_[add_.length-1];left-=add_.length}})}
   runs.forEach(q=>{if(!has(c+q[0]))add(c+q[0],true,q,true)})};
  const msAll=memSet(),loc=new Set(msAll);const nn=len=>{const ni=nextInfo(loc);if(!ni)return null;let e=ni.u;while(e+1<=ni.max&&e+1-ni.u<len&&!loc.has(e+1))e++;for(let q=ni.u;q<=e;q++)loc.add(q);return[ni.u,e]};
@@ -248,7 +249,7 @@ function dayTasks(D){const s=S.settings,rec=S.tasks[D]||{},L=[],dow=pd(D).getDay
    for(let i=0;i<n;i++){const x=c0+i*cap,y=i===n-1?c:Math.min(c,x+cap-1);let sc=0;for(let u=x;u<=y;u++)sc+=(F.last[u]?Math.min(120,dn(D)-dn(F.last[u])):60)*PF[S.pri[u]||0];sc/=(y-x+1);if(sc>bs){bs=sc;bi=i}}
    add('cur',true,[c0+bi*cap,bi===n-1?c:Math.min(c,c0+(bi+1)*cap-1)],false)}
   if(s.autoOld&&!isR){const n=Math.min(s.friMax,Math.floor(F.P.length/40),4);if(n>0)fill('o',F.P.filter(q=>!F.RP.has(q)),n)}}
- if(isR){fill('f',F.P.filter(q=>!F.RP.has(q)),F.target,s.tol);const rp=F.P.filter(x=>F.RP.has(x));if(s.friRecent&&rp.length&&!has('w'))add('w',false,[rp[0],rp[rp.length-1]],true)}
+ if(isR){fill('f',F.P.filter(q=>!F.RP.has(q)),F.target,s.tol);if(s.friRecent&&!hasPin('w')){const rp=F.P.filter(x=>F.RP.has(x)&&!ex.has(x)),dw=L.filter(t=>t.cat==='w'&&t.done);let q0=rp[0];for(let i=1;i<=rp.length;i++)if(i===rp.length||rp[i]!==rp[i-1]+1){const q=[q0,rp[i-1]];if(!dw.some(t=>t.r[0]<=q[0]&&t.r[1]>=q[1])&&!has('w'+q[0]))add('w'+q[0],false,q,true);q0=rp[i]}}}
  S.ss.forEach(x=>{if(!x.active||!x.days.includes(dow))return;const sh=shareOf(x,D);if(sh<=0)return;
   if(x.kind==='mem'){const k='new_'+x.id;if(!has(k)){const r=nn(sh);if(r)add(k,true,r,false)}}
   else if(x.kind==='rev'){const k='z_'+x.id;if(!has(k)){const r=bestWin(x,sh,msAll,D,F);if(r)add(k,true,r,false)}}
@@ -256,7 +257,8 @@ function dayTasks(D){const s=S.settings,rec=S.tasks[D]||{},L=[],dow=pd(D).getDay
  /* extra memorization: offered once EVERY required memorization task of the day (default or session) is done; extras are counted separately */
  const mandNew=L.filter(t=>t.cat==='new'&&!/^new\d/.test(t.key)&&!isExt(t.key));
  if(s.extraMax>0&&mandNew.length&&mandNew.every(t=>t.done)){const ed=L.filter(t=>/^new\d/.test(t.key)&&t.done).length;let i=ed+2;while(has('new'+i))i++;if(ed<s.extraMax){const r=nn(amt);if(r)add('new'+i,false,r,false)}}
- const ov=S.ov[D]||{};L.forEach(t=>{const o=ov[t.key];if(o&&!t.done){t.r=t.pg?[pgOf(o.u[0]),pgOf(o.u[1])]:o.u.slice();t.rep=true}}); /* the user swapped this task for another part */
+ const ov=S.ov[D]||{};for(const k in ov)if(ov[k].pin&&!L.some(t=>t.key===k))L.push({key:k,cat:catOf(k),mand:catOf(k)!=='w'&&!/^new\d/.test(k),r:[0,0],pg:isPg(k),done:false});
+ L.forEach(t=>{const o=ov[t.key];if(o&&!t.done){t.r=t.pg?[pgOf(o.u[0]),pgOf(o.u[1])]:o.u.slice();t.rep=!o.pin}}); /* the user swapped this task for another part */
  return L.sort((x,y)=>ORD.indexOf(x.cat)-ORD.indexOf(y.cat)||x.r[0]-y.r[0])}
 
 /* ---------- "ضبط الورد": record work done outside the app, or swap a day's task for another part ---------- */
@@ -288,6 +290,9 @@ function ovSet(D,key,a,b){const t=replaceable(D).find(x=>x.key===key);if(!t)retu
  if(t.cat==='new'&&allMem(ms,a,b))return{ok:false,msg:'هذا الجزء محفوظ مسبقًا؛ اختر جزءًا جديدًا لتحفظه بدل مهمة الحفظ.'};
  if(t.cat!=='new'&&!allMem(ms,a,b))return{ok:false,msg:'اختر جزءًا محفوظًا لتراجعه؛ هذا الجزء لم يُسجَّل كمحفوظ في التطبيق.'};
  (S.ov[D]=S.ov[D]||{})[key]={u:[a,b]};save();return{ok:true,msg:'استُبدلت المهمة بـ: '+rl(a,b).t}}
+/* a day's pending tasks are frozen when you rate one of them, so rating never swaps the task you are looking at; a settings change releases them */
+function pinDay(D){for(const t of dayTasks(D)){if(t.done||t.rep||t.cat==='c'||isExt(t.key))continue;const[a,b]=urange(t);(S.ov[D]=S.ov[D]||{})[t.key]={u:[a,b],pin:1}}}
+function clearPins(){let ch=false;for(const d in S.ov){for(const k in S.ov[d])if(S.ov[d][k].pin){delete S.ov[d][k];ch=true}if(!Object.keys(S.ov[d]).length)delete S.ov[d]}return ch}
 function ovClr(D,k){if(S.ov[D]&&S.ov[D][k]){delete S.ov[D][k];if(!Object.keys(S.ov[D]).length)delete S.ov[D];save();return true}return false}
 
 function tog(D,k){const L=dayTasks(D),t=L.find(x=>x.key===k);if(!t)return;
@@ -295,16 +300,16 @@ function tog(D,k){const L=dayTasks(D),t=L.find(x=>x.key===k);if(!t)return;
  const rec=S.tasks[D]=S.tasks[D]||{},o=rec[k]=rec[k]||{};
  if(t.done)o.done=false;else{o.done=true;o.r=t.r;if(S.ov[D]){delete S.ov[D][k];if(!Object.keys(S.ov[D]).length)delete S.ov[D]}}save();render()}
 function setDetail(D,k,f,v){const t=dayTasks(D).find(x=>x.key===k);const rec=S.tasks[D]=S.tasks[D]||{},o=rec[k]=rec[k]||{};if(t&&!o.r)o.r=t.r;o[f]=v;save()}
-function setPri(D,k,v){const t=dayTasks(D).find(x=>x.key===k);if(!t||t.cat==='c')return;const[a,b]=urange(t);for(let u=a;u<=b;u++){if(v)S.pri[u]=v;else delete S.pri[u]}
+function setPri(D,k,v){const t=dayTasks(D).find(x=>x.key===k);if(!t||t.cat==='c')return;if(!t.done)pinDay(D);const[a,b]=urange(t);for(let u=a;u<=b;u++){if(v)S.pri[u]=v;else delete S.pri[u]}
  const rec=S.tasks[D]=S.tasks[D]||{},o=rec[k]=rec[k]||{};if(!o.r)o.r=t.r;o.rv=v;save();render()}
 
 /* ---------- statuses & stats ---------- */
-const firstDate=()=>Object.keys(S.tasks).sort()[0]||today();
+const firstDate=()=>Object.keys(S.tasks).filter(d=>Object.keys(S.tasks[d]).some(k=>!isExt(k))).sort()[0]||today();
 const sched=D=>{const w=pd(D).getDay();return !S.x.pd.includes(D)&&(S.settings.memDays.includes(w)||S.settings.revDays.includes(w))};
 function st(D){const rec=S.tasks[D]||{},pl=S.plans[D];const dn_=Object.keys(rec).filter(k=>rec[k].done);
  if(!dn_.length)return S.x.pd.includes(D)?'rest':D<today()&&D>=firstDate()&&sched(D)?'miss':'';
  return pl&&pl.length&&pl.every(k=>rec[k]&&rec[k].done)?'full':'part'}
-function pct(D){const m=dayTasks(D).filter(t=>t.mand);if(!m.length)return 0;return Math.round(m.filter(t=>t.done).length/m.length*100)}
+function pct(D){const pl=S.plans[D],rec=S.tasks[D]||{};if(pl&&pl.length)return Math.round(pl.filter(k=>rec[k]&&rec[k].done).length/pl.length*100);if(D<today())return 0;const m=dayTasks(D).filter(t=>t.mand);return m.length?Math.round(m.filter(t=>t.done).length/m.length*100):0}
 function weekPct(D){const ws=wsOf(D);let s=0,n=0;for(let i=0;i<7;i++){const d=addD(ws,i);if(d>today())break;if(!sched(d))continue;n++;s+=pct(d)}return n?Math.round(s/n):0}
 function streak(){let d=today(),n=0,g=0;if(sched(d)&&st(d)!=='full')d=addD(d,-1);while(g++<4000){if(!sched(d)){d=addD(d,-1);continue}if(st(d)!=='full')break;n++;d=addD(d,-1)}return n}
 function surahStats(ms){let started=0,done=0;SP.forEach((s,i)=>{const e=Math.max(s,(SP[i+1]||605)-1);let any=false,all=true;for(let p=s;p<=e;p++){for(let u=U*(p-1);u<U*p;u++)if(ms.has(u))any=true;if(!fullPage(ms,p))all=false}if(all)done++;else if(any)started++});return{started,done}}
@@ -325,7 +330,7 @@ function taskH(D,t){const o=(S.tasks[D]||{})[t.key]||{},cus=t.cat==='c',ext=isEx
  ${t.rep?`<button class="lnk" data-a="ovclr" data-d="${D}" data-k="${t.key}">استرجاع المهمة الأصلية</button>`:''}${ext?`<button class="lnk" data-a="extdel" data-d="${D}" data-k="${t.key}">حذف هذا التسجيل</button>`:''}
  <details data-dk="${esc(dk)}" ${OP.has(dk)?'open':''}><summary>التقييم والملاحظات</summary>${rt?`<small>صعوبة هذا الجزء تحدّد أولوية مراجعته: «صعب» يعود أسرع، «متوسط» أقل، «سهل» أبطأ. اضغط التقييم الحالي مرة أخرى لإزالته.${rt.mixed?' (أجزاؤه مختلفة التقييم؛ التغيير يشمل الكل)':''}</small><div class="chips">${rb}</div>`:''}
  <textarea rows="2" placeholder="ملاحظات أو أخطاء" data-a="f" data-d="${D}" data-k="${t.key}" data-f="note">${esc(o.note||'')}</textarea></details></div></div>`}
-function tasksBlock(D){const L=dayTasks(D),m=L.filter(t=>t.mand),p=m.length?Math.round(m.filter(t=>t.done).length/m.length*100):0,dw=pd(D).getDay(),isM=S.settings.memDays.includes(dw),isR=S.settings.revDays.includes(dw),rest=estMin(L.filter(t=>t.mand&&!t.done)),over=rest>S.settings.timeMin;
+function tasksBlock(D){const L=dayTasks(D),p=pct(D),dw=pd(D).getDay(),isM=S.settings.memDays.includes(dw),isR=S.settings.revDays.includes(dw),rest=estMin(L.filter(t=>t.mand&&!t.done)),over=rest>S.settings.timeMin;
  let h=`<div class="card"><div class="row"><b>إنجاز اليوم</b><span>${N(p)}٪</span></div><div class="bar"><i style="width:${p}%"></i></div><small>${(isM?'يوم حفظ ومراجعة. ':'')+(isR?'يوم مراجعة طويلة المدى. ':'')+(!isM&&!isR?'يوم راحة حسب إعداداتك.':'')}</small>${rest?`<br><small ${over?'style="color:var(--bad)"':''}>الوقت المقدّر للمتبقي ≈ ${N(rest)} دقيقة من ${N(S.settings.timeMin)} متاحة${over?' — يتجاوز وقتك المتاح، خفّض المقدار أو الحد الأقصى من الإعدادات':''}</small>`:''}</div>`;
  if(D<today()&&st(D)==='miss')h+=`<div class="card warn">يوم فائت: لم يُسجَّل فيه إنجاز. الحفظ يستمر من آخر موضع أتممتَه، ولا يُعلَّم شيء تلقائيًا. إتمام مهمة هنا يسجّلها في هذا اليوم.</div>`;
  if(!L.length)h+=`<div class="card">${!isM&&!isR?'لا مهام اليوم: يوم راحة.':isM&&!nextInfo(memSet())?'اكتملت صفحات خطتك. بارك الله فيك!':'لا توجد مهام لهذا اليوم الآن؛ ستظهر مراجعة القديم عند تراكم الحفظ.'}</div>`;
@@ -354,16 +359,32 @@ function reviewView(){const D=today(),ms=memSet(),F=frInfo(D,ms),c=S.settings.re
  const pri=rs.map(r=>{const x=rl(r.a,r.b);return `<div class="card"><b>${x.t}</b> — ${RL[r.v]}<br><small>${x.s}</small><br><button class="b o" data-a="clrpri" data-x="${r.a}" data-y="${r.b}">إزالة التقييم</button></div>`}).join('');
  return `<h1>المراجعة</h1><div class="card"><b>كيف تُحسب المراجعة؟</b><p class="mut">اليومية (أيام الحفظ): آخر ${ul(S.settings.recentN)} من محفوظك تُراجع كل يوم، وبقية السورة الحالية تُقسَّم إلى أقسام بحجم ${ul(c)}، ويُختار كل يوم القسم الأقدم مراجعةً مع مراعاة تقييمك (صعب ×٢٫٥، متوسط ×١٫٦، سهل ×٠٫٦).<br>الطويلة: عدد الصفحات = الأصغر بين حدّك الأقصى (${N(S.settings.friMax)}) و(محفوظك ÷ (${N(S.settings.cycleWeeks)} أسابيع × عدد أيام المراجعة) مقرَّبًا لأعلى، بحد أدنى ٢، مع زيادة عند كثرة الصفحات الصعبة؛ ويجوز تجاوز الحدّ بما لا يزيد على ${N(S.settings.tol)} صفحة لإكمال سورة، فلا تُترك سورة ناقصة بصفحة أو صفحتين) = <b>${N(F.target)} صفحة</b> الآن. وكلما حفظتَ أكثر زاد المطلوب تلقائيًا دون تجاوز حدّك، ${S.settings.autoOld?'وتُضاف مراجعة صغيرة من القديم في أيام الحفظ.':''}<br>هذه قواعد بسيطة وشفافة، وليست «مثالية علميًا».</p></div>
  <h2>الأولى بالمراجعة الآن</h2>${due||'<div class="card">لا يوجد حفظ قديم يحتاج مراجعة الآن.</div>'}<h2>مواضع ذات أولوية (متوسط/صعب)</h2>${pri||'<div class="card">لم تقيّم مواضع بعد. افتح «التقييم والملاحظات» داخل أي مهمة.</div>'}`}
-function statsView(){const ms=memSet(),pg=pagesMem(ms),sv=surahStats(ms),c=counts(),tp=TP(),D=today();let est='لا تكفي البيانات بعد (تحتاج ٧ أيام على الأقل).';
- if(c.first&&dn(D)-dn(c.first)>=6){let u=0;for(const d in S.tasks)for(const k in S.tasks[d]){const o=S.tasks[d][k];if(/^new/.test(k)&&o.done&&o.r)u+=o.r[1]-o.r[0]+1}const rate=u/U/(dn(D)-dn(c.first)+1),left=tp-pg;
-  if(left<=0)est='اكتمل المصحف.';else if(rate>0)est='حوالي '+gdate(addD(D,Math.ceil(left/rate)))+' (تقدير على وتيرتك الفعلية، وقد يتغيّر)'}
+function revExplain(){const F=frInfo(today(),memSet()),s=S.settings;if(!s.revDays.length)return'';
+ return s.revMode==='fixed'?`مراجعة اليوم الطويل الآن: ${N(F.target)} صفحة (ثابتة: الحد الأقصى ${N(s.friMax)}${F.P.length<s.friMax?'، ومحفوظك الكامل ما يزال '+N(F.P.length)+' صفحة فقط':''}).`
+  :`مراجعة اليوم الطويل الآن: ${N(F.target)} صفحة — الأصغر بين الحد الأقصى (${N(s.friMax)}) والمقدار التلقائي (${N(F.base)} = محفوظك ${N(F.P.length)} ÷ (${N(s.cycleWeeks)} أسابيع × ${N(s.revDays.length)} ${s.revDays.length===1?'يوم':'أيام'}))${F.hard>=8?'، مع زيادة لكثرة الصفحات الصعبة':''}. لرفع المقدار ارفع الحد الأقصى وخفّض عدد أسابيع الدورة، أو اختر «ثابت».`}
+/* expected completion: from the recent real pace and from the pace your plan sets */
+function khatm(){const D=today(),pg=pagesMem(memSet()),left=Math.max(0,TP()-pg),s=S.settings;let first='',pages=0,ext=0,all=[];
+ for(const d in S.tasks)for(const k in S.tasks[d]){const o=S.tasks[d][k];if(/^new/.test(k)&&o.done&&o.r){all.push([d,(o.r[1]-o.r[0]+1)/U,isExt(k)]);if(!first||d<first)first=d}}
+ const win=Math.min(56,first?dn(D)-dn(first)+1:0),from=addD(D,-(win-1));
+ for(const [d,p,e] of all)if(d>=from&&d<=D){pages+=p;if(e)ext+=p}
+ const actual=win>=7?pages/win:0;
+ const wk=x=>x.period==='day'?x.goal/U*x.days.length:x.period==='week'?x.goal/U:x.period==='month'?x.goal/U*12/52:x.goal/U/52;
+ let plan=0;if(!(s.sessOnly&&S.ss.some(x=>x.active&&x.kind==='mem')))plan+=s.amt/U*s.memDays.length;
+ S.ss.forEach(x=>{if(x.active&&x.kind==='mem')plan+=wk(x)});
+ const dt=perDay=>{if(left<=0)return'اكتمل المصحف';if(!(perDay>0))return null;const days=Math.ceil(left/perDay);return days>7300?'بعد أكثر من ٢٠ سنة':gdate(addD(D,days))};
+ return{left,pg,actualWeek:actual*7,planWeek:plan,actualDate:dt(actual),planDate:dt(plan/7),ext,win}}
+function khatmH(){const k=khatm();if(k.left<=0)return'اكتمل المصحف، ما شاء الله.';
+ return `متبقٍّ ${N(Math.round(k.left*10)/10)} صفحة.<br>`+
+  (k.actualDate?`• على وتيرتك الفعلية في آخر ${N(k.win)} يومًا (${N(Math.round(k.actualWeek*10)/10)} صفحة أسبوعيًا${k.ext?'، منها '+N(Math.round(k.ext*10)/10)+' سجّلتَها يدويًا':''}): <b>${k.actualDate}</b><br>`:'• لا تكفي بيانات الوتيرة الفعلية بعد (تحتاج ٧ أيام على الأقل من الحفظ).<br>')+
+  (k.planDate?`• على وتيرة خطتك (${N(Math.round(k.planWeek*10)/10)} صفحة أسبوعيًا): <b>${k.planDate}</b>`:'• خطتك الحالية لا تتضمن حفظًا جديدًا.')+`<br><small>تقدير يفترض ثبات الوتيرة، ولا يحسب الإجازات أو تغيّر الخطة.</small>`}
+function statsView(){const ms=memSet(),pg=pagesMem(ms),sv=surahStats(ms),c=counts(),tp=TP(),D=today();
  const hist=[];Object.keys(S.tasks).sort().reverse().forEach(d=>{for(const k in S.tasks[d]){const o=S.tasks[d][k];if(o.done&&o.r&&hist.length<25){const c_=catOf(k),x=c_==='c'?{t:''}:isPg(k)?rlp(o.r[0],o.r[1]):rl(o.r[0],o.r[1]);hist.push(`<div class="card"><b>${esc(ttl(k))}</b> — ${x.t}<br><small>${gdate(d)}</small></div>`)}}});
  return `<h1>الإحصائيات</h1><div class="grid">
  <div class="stat"><b>${N(pg)}</b>صفحة محفوظة</div><div class="stat"><b>${N(c.nw)}</b>مهمة حفظ مكتملة</div>
  <div class="stat"><b>${N(sv.started)}</b>سور بدأتُها</div><div class="stat"><b>${N(sv.done)}</b>سور أكملتُها (تقريبي بحدود الصفحات)</div>
  <div class="stat"><b>${N(c.rv)}</b>مهمة مراجعة مكتملة</div><div class="stat"><b>${N(weekPct(D))}٪</b>إنجاز هذا الأسبوع</div>
  <div class="stat"><b>${N(streak())}</b>أيام متتالية مكتملة</div><div class="stat"><b>${N(Math.round(pg/tp*1000)/10)}٪</b>من المصحف</div></div>
- <div class="card"><b>الختم المتوقع:</b> ${est}</div><h2>سجل الإنجاز الأخير</h2>${hist.join('')||'<div class="card">لا يوجد سجل بعد.</div>'}`}
+ <div class="card"><b>الختم المتوقع</b><br>${khatmH()}</div><h2>سجل الإنجاز الأخير</h2>${hist.join('')||'<div class="card">لا يوجد سجل بعد.</div>'}`}
 
 /* ---------- settings ---------- */
 const selH=(k,l,o)=>`<label>${l}<select data-s="${k}">${o.map(([v,t])=>`<option value="${v}" ${String(S.settings[k])===String(v)?'selected':''}>${t}</option>`).join('')}</select></label>`;
@@ -381,7 +402,7 @@ function settingsView(){const s=S.settings,
  <div class="card"><b>نقطة البداية والنطاق</b><label>اختر سورة البداية<select data-a="pickSur"><option value="">—</option>${SN.map((n,k)=>`<option value="${k}">${n}</option>`).join('')}</select></label>
  ${selH('order','ترتيب الحفظ',[['fwd','من صفحة البدء إلى آخر الخطة'],['rsur','سورة بسورة من آخر المصحف إلى أوله (كل سورة تُحفظ من أولها)']])}${ck('wrap','عند انتهاء ما أمامي تابع تلقائيًا من أول جزء غير محفوظ (في الترتيب الأول يعمل إن كانت الخطة تمتد إلى آخر المصحف)')}<small>حدّد المحفوظ سابقًا في الحقل أدناه ليتجاوزه التطبيق. في الترتيب الثاني تُحسب «صفحة البدء» لتحديد السورة التي يبدأ منها النزول.</small>${i('startPage','صفحة بدء الحفظ الجديد')}${i('endPage','آخر صفحة في الخطة (للحفظ على مراحل، مثل جزء عمّ ٥٨٢–٦٠٤)')}
  <label>صفحات محفوظة سابقًا (مثال: ١-٢٠، ٥٨٢-٦٠٤)<input data-s="prior" type="text" value="${esc(s.prior)}"></label><small>تُحتسب في المحفوظ وفي المراجعة.</small>${i('totalPages','عدد صفحات المصحف (٦٠٤ لمصحف المدينة؛ أسماء السور تظهر مع ٦٠٤ فقط)')}</div>
- <div class="card"><b>المراجعة</b>${i('timeMin','وقتك اليومي المتاح (دقيقة)')}${i('memMin','دقائق حفظ الصفحة الواحدة عندك (لتقدير الوقت)')}${i('revMin','دقائق مراجعة الصفحة الواحدة عندك (لتقدير الوقت)')}<small>يستخدم التطبيق هذه الأرقام ليقدّر وقت مهامك ويحذّرك إن تجاوز وقتك المتاح.</small>${unitSel('recentN','الحفظ القريب الذي يُراجع يوميًا',1)}${unitSel('revCap','حجم قسم مراجعة السورة الحالية')}${i('friMax','الحد الأقصى لمراجعة اليوم الطويل (صفحات)')}${i('cycleWeeks','عدد أسابيع دورة المراجعة الطويلة')}${i('tol','تسامح إكمال السورة: إن بقي من السورة هذا العدد من الصفحات أو أقل بعد بلوغ الحد الأقصى، تُضاف إلى مراجعة اليوم (صفحات؛ ٠ للإلغاء)')}
+ <div class="card"><b>المراجعة</b>${i('timeMin','وقتك اليومي المتاح (دقيقة)')}${i('memMin','دقائق حفظ الصفحة الواحدة عندك (لتقدير الوقت)')}${i('revMin','دقائق مراجعة الصفحة الواحدة عندك (لتقدير الوقت)')}<small>يستخدم التطبيق هذه الأرقام ليقدّر وقت مهامك ويحذّرك إن تجاوز وقتك المتاح.</small>${unitSel('recentN','الحفظ القريب الذي يُراجع يوميًا',1)}${unitSel('revCap','حجم قسم مراجعة السورة الحالية')}${i('friMax','الحد الأقصى لمراجعة اليوم الطويل (صفحات)')}${selH('revMode','مقدار المراجعة الطويلة',[['auto','تلقائي: يزداد مع حفظك ولا يتجاوز الحد الأقصى'],['fixed','ثابت: دائمًا الحد الأقصى']])}<small id="revexp">${revExplain()}</small>${i('cycleWeeks','عدد أسابيع دورة المراجعة الطويلة')}${i('tol','تسامح إكمال السورة: إن بقي من السورة هذا العدد من الصفحات أو أقل بعد بلوغ الحد الأقصى، تُضاف إلى مراجعة اليوم (صفحات؛ ٠ للإلغاء)')}
  ${ck('autoOld','مراجعة صغيرة تلقائية من القديم في أيام الحفظ (تزداد مع حفظك، ضمن حدّك الأقصى)')}${ck('friRecent','مراجعة اختيارية لحفظ آخر ٧ أيام في يوم المراجعة')}</div>
  <div class="card"><b>المظهر</b>${selH('digits','الأرقام',[['ar','هندية (١٢٣)'],['en','غربية (123)']])}${selH('theme','السمة',[['light','فاتحة'],['dark','داكنة']])}${selH('zoom','حجم الواجهة',[['sm','صغير'],['md','متوسط'],['lg','كبير']])}${ck('motiv','تذكيرات تحفيزية')}${ck('hijri','إظهار التاريخ الهجري')}</div>
  <div class="card"><b>الخصوصية</b><p class="mut">بياناتك على جهازك فقط. ${s.pin?'القفل مفعّل.':''}</p><label>كلمة سر للتطبيق (٤ خانات فأكثر)<input id="npw" type="password" inputmode="numeric" autocomplete="off"></label><button class="b" data-a="setpin">${s.pin?'تغيير':'تعيين'} كلمة السر</button> ${s.pin?'<button class="b o" data-a="clrpin">إزالة القفل</button>':''}<small>القفل يمنع الفتح العارض فقط ولا يشفّر بيانات المتصفح.</small></div>
@@ -393,22 +414,19 @@ function settingsView(){const s=S.settings,
 
 /* ---------- sessions page ---------- */
 const PER={day:'يوميًا',week:'أسبوعيًا',month:'شهريًا',year:'سنويًا'};
-function ssCard(x){const a=`data-ss="${x.id}"`,T=today(),L=occ(x,T);let pv='';
- if(x.kind!=='cus'){if(!x.days.length)pv='اختر يومًا واحدًا على الأقل';else if(x.period==='day')pv=`كل يوم من الأيام المختارة: ${ul(x.goal)}`;
-  else if(x.period==='week')pv=L.map(d=>`${WD[pd(d).getDay()]}: ${shareOf(x,d)?ul(shareOf(x,d)):'—'}`).join(' • ');
-  else{const b=Math.floor(x.goal/Math.max(1,L.length));pv=`عدد أيام التنفيذ في ${x.period==='month'?'هذا الشهر':'هذه السنة'}: ${N(L.length)} — ${b?'نحو '+ul(b)+' في اليوم':'مهمة صغيرة في بعض الأيام فقط'}`}}
+function ssCard(x){const a=`data-ss="${x.id}"`;
  return `<div class="card"><label>اسم الجلسة<input ${a} data-f="name" type="text" maxlength="40" value="${esc(x.name)}"></label>
  <label>النوع<select ${a} data-f="kind"><option value="mem" ${x.kind==='mem'?'selected':''}>حفظ جديد</option><option value="rev" ${x.kind==='rev'?'selected':''}>مراجعة</option><option value="cus" ${x.kind==='cus'?'selected':''}>هدف حر (تعليم فقط)</option></select></label>
  ${x.kind==='cus'?`<label>وصف الهدف<input ${a} data-f="text" type="text" maxlength="100" value="${esc(x.text)}"></label>`:`<div class="grid"><label>المدة<select ${a} data-f="period">${Object.keys(PER).map(k=>`<option value="${k}" ${x.period===k?'selected':''}>${PER[k]}</option>`).join('')}</select></label><label>الهدف ${PER[x.period]} (بالصفحات، يقبل ٠٫٢٥)<input ${a} data-f="goalp" type="number" step="0.25" min="0.25" inputmode="decimal" value="${x.goal/U}"></label></div>`}
  ${x.kind==='rev'?`<div class="grid"><label>من صفحة (٠ = كل المحفوظ)<input ${a} data-f="r0" type="number" inputmode="numeric" value="${x.range[0]}"></label><label>إلى صفحة<input ${a} data-f="r1" type="number" inputmode="numeric" value="${x.range[1]}"></label></div>`:''}
  <p class="mut">أيام التنفيذ: يُقسَّم الهدف بين الأيام المختارة داخل كل ${x.period==='day'?'يوم':x.period==='week'?'أسبوع':x.period==='month'?'شهر':'سنة'}، فاختر يومًا واحدًا لإنجازه كله فيه.</p><div class="chips">${[6,0,1,2,3,4,5].map(d=>`<button class="chip ${x.days.includes(d)?'on':''}" data-a="ssday" data-i="${x.id}" data-d="${d}" aria-pressed="${x.days.includes(d)}">${WD[d]}</button>`).join('')}</div>
- ${pv?`<small>التوزيع: ${pv}</small><br>`:''}<label class="ck"><input type="checkbox" ${a} data-f="active" ${x.active?'checked':''}> مفعّلة</label><button class="b d" data-a="ssdel" data-i="${x.id}">حذف الجلسة</button></div>`}
+ ${x.kind==='cus'?'':`<small>التوزيع: <span id="pv-${x.id}">${ssPv(x)}</span></small><br>`}<label class="ck"><input type="checkbox" ${a} data-f="active" ${x.active?'checked':''}> مفعّلة</label><button class="b d" data-a="ssdel" data-i="${x.id}">حذف الجلسة</button></div>`}
 function ssView(){return `<h1>الجلسات</h1><div class="card mut">الجلسة هدف تحدّد أنت مدته (يوميًا أو أسبوعيًا أو شهريًا أو سنويًا) وأيامه وطريقة توزيعه: مثلًا «صفحة أسبوعيًا» في يوم واحد أو يومين، أو «١٠ صفحات شهريًا» موزّعة على أيام تختارها. تظهر مهام الجلسة في «خطة اليوم» بجانب خطتك. جلسة الحفظ تتقدّم بمحفوظك. جلسة المراجعة تختار من محفوظك الأقدم مراجعةً (ضمن نطاق صفحات إن حدّدته). الهدف الحر مجرد تعليم لمهمة تضعها بنفسك.</div>
  <label class="ck card"><input type="checkbox" data-s="sessOnly" ${S.settings.sessOnly?'checked':''}> استبدال الحفظ اليومي الافتراضي بجلسات الحفظ المفعّلة</label>`+
  (S.ss.map(ssCard).join('')||'<div class="card mut">لا توجد جلسات بعد.</div>')+`<button class="b" data-a="ssadd">+ إضافة جلسة</button>`}
 
 function previewH(){const D=today(),L=dayTasks(D),rest=estMin(L.filter(t=>t.mand&&!t.done));
- return `<b>معاينة مهام اليوم بحسب إعداداتك</b><br>`+(L.length?L.map(t=>`• ${esc(/^new\d/.test(t.key)?'حفظ إضافي':ttl(t.key))}${t.cat==='c'?'':': '+(t.pg?rlp(t.r[0],t.r[1]):rl(t.r[0],t.r[1])).t}${t.mand?'':' (اختيارية)'}`).join('<br>'):'لا مهام اليوم')+`<br><small>الوقت المقدّر للمتبقي ≈ ${N(rest)} دقيقة من ${N(S.settings.timeMin)} متاحة${rest>S.settings.timeMin?' — يتجاوز وقتك المتاح':''}</small>`}
+ return `<b>معاينة مهام اليوم بحسب إعداداتك</b><br>`+(L.length?L.map(t=>`• ${esc(/^new\d/.test(t.key)?'حفظ إضافي':ttl(t.key))}${t.cat==='c'?'':': '+(t.pg?rlp(t.r[0],t.r[1]):rl(t.r[0],t.r[1])).t}${t.mand?'':' (اختيارية)'}`).join('<br>'):'لا مهام اليوم')+`<br><small>${revExplain()}</small><br><small>الوقت المقدّر للمتبقي ≈ ${N(rest)} دقيقة من ${N(S.settings.timeMin)} متاحة${rest>S.settings.timeMin?' — يتجاوز وقتك المتاح':''}</small>`}
 
 /* ---------- XP, challenges ---------- */
 const XPV={new:10,rec:4,cur:6,f:6,w:3,o:5,z:5,c:3};
@@ -596,16 +614,18 @@ function prt(){const ms=memSet(),pg=pagesMem(ms),sv=surahStats(ms),c=counts();
 /* ---------- events ---------- */
 const RNG={startPage:[1,()=>TP()],endPage:[()=>S.settings.startPage,()=>TP()],totalPages:[100,700],timeMin:[15,600],memMin:[5,240],revMin:[1,60],friMax:[2,200],cycleWeeks:[1,52],extraMax:[0,10],tol:[0,5]};
 const rv_=x=>typeof x==='function'?x():x;
-function updPrev(){const e=document.getElementById('liveprev');if(e&&tab==='set')e.innerHTML=previewH()}
+function updPrev(){if(tab!=='set')return;const e=document.getElementById('liveprev'),x=document.getElementById('revexp');if(e)e.innerHTML=previewH();if(x)x.innerHTML=revExplain()}
 /* commit=false while typing: apply only valid in-range numbers; commit=true (blur/select/checkbox): clamp, save, re-render */
+function syncInputs(){document.querySelectorAll('input[data-s]').forEach(i=>{if(i.type==='number'&&i!==document.activeElement){const v=S.settings[i.dataset.s];if(v!==undefined&&String(v)!==i.value)i.value=v}})}
 function setS(t,commit){const k=t.dataset.s,s=S.settings;let v=t.type==='checkbox'?t.checked:t.value;
  if(t.type==='number'){if(v===''||isNaN(+v)){if(!commit)return;v=s[k]}else{v=Math.round(+v);const r=RNG[k];if(r){const lo=rv_(r[0]),hi=rv_(r[1]);if(!commit&&(v<lo||v>hi))return;v=Math.min(hi,Math.max(lo,v))}}}
  if(k==='totalPages'){const wasEnd=s.endPage>=s.totalPages;s[k]=v;if(wasEnd)s.endPage=v}else s[k]=v;
- fixS();save();updPrev();if(commit)render()}
+ clearPins();fixS();save();updPrev();if(t.type==='number'||t.type==='text'){if(commit&&t.type==='number')t.value=S.settings[k];syncInputs()}else if(commit)render()}
+const ssPv=x=>{if(x.kind==='cus')return'';const T=today(),L=occ(x,T);if(!x.days.length)return'اختر يومًا واحدًا على الأقل';if(x.period==='day')return`كل يوم من الأيام المختارة: ${ul(x.goal)}`;if(x.period==='week')return L.map(d=>`${WD[pd(d).getDay()]}: ${shareOf(x,d)?ul(shareOf(x,d)):'—'}`).join(' • ');const b=Math.floor(x.goal/Math.max(1,L.length));return`عدد أيام التنفيذ في ${x.period==='month'?'هذا الشهر':'هذه السنة'}: ${N(L.length)} — ${b?'نحو '+ul(b)+' في اليوم':'مهمة صغيرة في بعض الأيام فقط'}`};
 function setSS(t,rr){const x=S.ss.find(y=>y.id===t.dataset.ss);if(!x)return;const f=t.dataset.f,v=t.type==='checkbox'?t.checked:t.value;
  if(f==='goalp'){const n=parseFloat(v);if(isNaN(n)||n<=0){if(rr)render();return}x.goal=Math.max(1,Math.round(n*U))}
  else if(f==='r0'||f==='r1'){const n=Math.round(+v);if(isNaN(n)){if(rr)render();return}x.range[f==='r0'?0:1]=Math.max(0,n)}
- else x[f]=v;fixS();save();if(rr)render()}
+ else x[f]=v;clearPins();fixS();save();if(rr)render();else{const e=document.getElementById('pv-'+x.id);if(e)e.innerHTML=ssPv(x)}}
 async function onClick(e){const b=e.target&&e.target.closest&&e.target.closest('[data-a]');if(!b||b.tagName==='SELECT'||b.tagName==='TEXTAREA')return;const a=b.dataset.a,d=b.dataset;
  try{
  if(a==='tab')go(d.t);
@@ -613,12 +633,12 @@ async function onClick(e){const b=e.target&&e.target.closest&&e.target.closest('
  else if(a==='day'){const n=+d.n;selDate=n?addD(selDate,-n):today();render()}
  else if(a==='goto'){selDate=d.d;go('today')}
  else if(a==='cal'){if(!calM){const t=new Date();calM={y:t.getFullYear(),m:t.getMonth()}}const x=new Date(calM.y,calM.m-(+d.n),1);calM={y:x.getFullYear(),m:x.getMonth()};render()}
- else if(a==='dayT'){const A=S.settings[d.k],n=+d.d,i=A.indexOf(n);if(i>=0)A.splice(i,1);else A.push(n);fixS();save();render()}
+ else if(a==='dayT'){const A=S.settings[d.k],n=+d.d,i=A.indexOf(n);if(i>=0)A.splice(i,1);else A.push(n);clearPins();fixS();save();render()}
  else if(a==='pri'){setPri(d.d,d.k,+d.v);toast(+d.v?'التقييم: '+RL[+d.v]+' — يُحسب في أولوية المراجعة.':'أُزيل التقييم.','info')}
  else if(a==='clrpri'){for(let u=+d.x;u<=+d.y;u++)delete S.pri[u];save();render();toast('أُزيل التقييم.','info')}
- else if(a==='ssadd'){S.ss.push({id:Math.random().toString(36).slice(2,7),name:'جلسة جديدة',kind:'mem',goal:4,period:'week',days:[6],range:[0,0],text:'',active:true});fixS();save();render();toast('أُضيفت جلسة جديدة؛ عدّل تفاصيلها.')}
- else if(a==='ssdel'){if(await ask('حذف هذه الجلسة؟ لا يُحذف ما أتممتَه منها من سجلّك.','حذف الجلسة',true)){S.ss=S.ss.filter(x=>x.id!==d.i);save();render();toast('حُذفت الجلسة.','info')}}
- else if(a==='ssday'){const x=S.ss.find(y=>y.id===d.i);if(x){const n=+d.d,i=x.days.indexOf(n);if(i>=0)x.days.splice(i,1);else x.days.push(n);fixS();save();render()}}
+ else if(a==='ssadd'){S.ss.push({id:Math.random().toString(36).slice(2,7),name:'جلسة جديدة',kind:'mem',goal:4,period:'week',days:[6],range:[0,0],text:'',active:true});clearPins();fixS();save();render();toast('أُضيفت جلسة جديدة؛ عدّل تفاصيلها.')}
+ else if(a==='ssdel'){if(await ask('حذف هذه الجلسة؟ لا يُحذف ما أتممتَه منها من سجلّك.','حذف الجلسة',true)){S.ss=S.ss.filter(x=>x.id!==d.i);clearPins();save();render();toast('حُذفت الجلسة.','info')}}
+ else if(a==='ssday'){const x=S.ss.find(y=>y.id===d.i);if(x){const n=+d.d,i=x.days.indexOf(n);if(i>=0)x.days.splice(i,1);else x.days.push(n);clearPins();fixS();save();render()}}
  else if(a==='chacc'||a==='chdec'){const c0=chList().find(x=>x.id===d.i);if(!c0)return fail('لم يعد هذا التحدي متاحًا.');const c={id:c0.id,t:c0.t,d:c0.d,s:c0.s,e:c0.e,m:c0.m,n:c0.n,xp:c0.xp,st:a==='chacc'?'acc':'dec'};if(a==='chacc')c.from=today();S.ch[c.id]=c;save();render();toast(a==='chacc'?'قبلتَ التحدي. بالتوفيق!':'رفضتَ التحدي.',a==='chacc'?'ok':'info')}
  else if(a==='buy'){const i=ITEMS.find(x=>x.id===d.i);if(!i||S.owned.includes(i.id))return;if(i.q&&!i.q())return fail('لم تستوفِ شرط هذا اللقب بعد.');if(xpBal()<i.p)return fail('رصيد نقاطك لا يكفي بعد.');S.owned.push(i.id);save();render();toast('تم فتح الفائدة.')}
  else if(a==='buypass'){if(xpBal()<PASSP)return fail('رصيد نقاطك لا يكفي بعد.');S.x.pb++;save();render();toast('تم شراء تصريح راحة.')}
@@ -652,10 +672,10 @@ document.addEventListener('input',e=>{const t=e.target;
 document.addEventListener('change',e=>{const t=e.target;
  if(t.dataset.a==='shsur'&&SH){SH.page=String(SP[+t.value]);SH.err='';drawSheet();return}
  if(t.dataset.a==='shdate'&&SH){if(/^\d{4}-\d{2}-\d{2}$/.test(t.value)){SH.date=t.value;SH.err='';SH.target=''}drawSheet();return}
- if(t.dataset.a==='pickSur'){if(t.value!==''){S.settings.startPage=SP[+t.value];fixS();save();render()}return}
+ if(t.dataset.a==='pickSur'){if(t.value!==''){S.settings.startPage=SP[+t.value];clearPins();fixS();save();render()}return}
  if(t.dataset.a==='imp'){imp(t.files[0]);t.value='';return}
  if(t.dataset.a==='f'){setDetail(t.dataset.d,t.dataset.k,t.dataset.f,t.value);return}
- if(t.dataset.ss){setSS(t,true);return}
+ if(t.dataset.ss){const txt=t.type==='text'||t.type==='number';setSS(t,!txt);if(txt){const x=S.ss.find(y=>y.id===t.dataset.ss),f=t.dataset.f;if(x&&t.type==='number')t.value=f==='goalp'?x.goal/U:f==='r0'?x.range[0]:f==='r1'?x.range[1]:t.value}return}
  if(t.dataset.s)setS(t,true)});
 document.addEventListener('toggle',e=>{const t=e.target;if(t.dataset&&t.dataset.dk){if(t.open)OP.add(t.dataset.dk);else OP.delete(t.dataset.dk)}},true);
 load();selDate=today();render();
